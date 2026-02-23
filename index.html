@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+
+<html lang="zh-TW">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+    <title>見縫插針：音韻版</title>
+
+    <style>
+
+        :root { 
+
+            --main-bg: #0f0c29; 
+
+            --accent: #00ffcc; 
+
+            --price-tag: #ffeb3b; 
+
+            --bg-gradient: linear-gradient(to bottom, #0f0c29, #302b63, #24243e);
+
+        }
+
+        body {
+
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+
+            height: 100vh; margin: 0; background: var(--bg-gradient); color: #fff;
+
+            font-family: '微軟正黑體', sans-serif; overflow: hidden; touch-action: manipulation;
+
+        }
+
+        /* 畫布加上微弱的科技感網格 */
+
+        canvas { 
+
+            background-color: rgba(34, 34, 34, 0.8); 
+
+            background-image: radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1px);
+
+            background-size: 20px 20px;
+
+            border-radius: 20px; 
+
+            box-shadow: 0 0 50px rgba(0,255,204,0.2); 
+
+            cursor: pointer; 
+
+        }
+
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); 
+
+                    display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; backdrop-filter: blur(5px); }
+
+        .hidden { display: none !important; }
+
+        .btn { background: var(--accent); color: #000; border: none; padding: 12px 25px; margin: 8px; 
+
+               border-radius: 30px; font-weight: bold; cursor: pointer; font-size: 1rem; transition: 0.3s; box-shadow: 0 4px 15px rgba(0,255,204,0.3); }
+
+        .btn:hover { transform: scale(1.05); filter: brightness(1.2); }
+
+        .btn:disabled { background: #555; cursor: not-allowed; box-shadow: none; }
+
+        .shop-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; max-height: 350px; overflow-y: auto; padding: 10px; }
+
+        .item { background: rgba(255,255,255,0.1); padding: 10px; border-radius: 10px; border: 2px solid transparent;
+
+                display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+
+        .item.owned { border-color: var(--accent); }
+
+        .item.selected { border-color: #fff; background: rgba(255,255,255,0.2); }
+
+        .price-label { font-size: 0.8rem; color: var(--price-tag); margin-top: 5px; }
+
+        .ball-preview { width: 40px; height: 40px; border-radius: 50%; display: block; object-fit: cover; }
+
+        .settings { position: absolute; top: 15px; right: 15px; z-index: 20; }
+
+        .mute-btn { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 10px; border-radius: 50%; cursor: pointer; width: 45px; height: 45px; font-size: 1.2rem; }
+
+        #hud { position: absolute; top: 20px; width: 100%; display: flex; justify-content: space-around; pointer-events: none; }
+
+        .stat { background: rgba(0,0,0,0.6); padding: 8px 18px; border-radius: 20px; border: 1px solid rgba(0,255,204,0.3); }
+
+    </style>
+
+</head>
+
+<body>
+
+
+
+    <audio id="bgm" src="marbles-bga1.mp3" loop></audio>
+
+
+
+    <div class="settings">
+
+        <button id="muteBtn" class="mute-btn" onclick="toggleMute()">🔊</button>
+
+    </div>
+
+
+
+    <div id="hud" class="hidden">
+
+        <div class="stat">關卡: <span id="hudLevel">1</span></div>
+
+        <div class="stat">金錢: $<span id="hudMoney">0</span></div>
+
+        <div class="stat">剩餘: <span id="hudPins">0</span></div>
+
+    </div>
+
+
+
+    <div id="mainMenu" class="overlay">
+
+        <h1 style="color: var(--accent); text-shadow: 0 0 20px rgba(0,255,204,0.5);">見 縫 插 針</h1>
+
+        <button class="btn" onclick="showLevelSelect()">選擇關卡</button>
+
+        <button class="btn" onclick="showShop()">球球商店</button>
+
+        <button class="btn" onclick="showLeaderboard()">排行榜</button>
+
+        <p>金錢: $<span id="menuMoney">0</span></p>
+
+    </div>
+
+
+
+    <div id="levelSelect" class="overlay hidden">
+
+        <h2>選擇關卡</h2>
+
+        <div class="grid" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 15px 0;" id="levelGrid"></div>
+
+        <button class="btn" style="background:#ff4444; color:white;" onclick="backToMain()">返回</button>
+
+    </div>
+
+
+
+    <div id="shopMenu" class="overlay hidden">
+
+        <h2>球球商店</h2>
+
+        <div class="shop-grid" id="shopGrid"></div>
+
+        <button class="btn" style="background:#ff4444; color:white;" onclick="backToMain()">返回</button>
+
+    </div>
+
+
+
+    <div id="leaderboardMenu" class="overlay hidden">
+
+        <h2>每關最速紀錄</h2>
+
+        <div id="leaderboardContent" style="width: 80%; text-align: left; background: rgba(0,0,0,0.5); padding: 15px; border-radius: 10px; border: 1px solid #444;"></div>
+
+        <button class="btn" style="background:#ff4444; color:white;" onclick="backToMain()">返回</button>
+
+    </div>
+
+
+
+    <canvas id="gameCanvas" width="400" height="600" class="hidden"></canvas>
+
+
+
+    <script>
+
+        const canvas = document.getElementById('gameCanvas');
+
+        const ctx = canvas.getContext('2d');
+
+        const bgm = document.getElementById('bgm');
+
+        const muteBtn = document.getElementById('muteBtn');
+
+
+
+        // 音訊上下文（用於產生合成音效，不需要外部檔案也能響）
+
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+
+        const audioCtx = new AudioCtx();
+
+
+
+        let gameState = JSON.parse(localStorage.getItem('aaGameSave')) || {
+
+            money: 0, unlockedLevels: 1, ownedSkins: [0], currentSkin: 0, records: {}, isMuted: false
+
+        };
+
+
+
+        const skins = [
+
+            { id: 0, type: 'color', val: '#ffffff', price: 0, name: "基本白" },
+
+            { id: 1, type: 'color', val: '#ff4444', price: 100, name: "火焰紅" },
+
+            { id: 2, type: 'gradient', val: ['#00f', '#0ff'], price: 200, name: "極光藍" }
+
+        ];
+
+        for(let i=1; i<=13; i++) skins.push({ id: i+2, type: 'img', val: `ball${i}.png`, price: 300+(i*50), name: `球體 ${i}` });
+
+
+
+        const levels = [
+
+            { speed: 0.03, freq: 0,     init: 0, total: 6 },
+
+            { speed: 0.04, freq: 0.005, init: 1, total: 8 },
+
+            { speed: 0.04, freq: 0.01,  init: 1, total: 10 },
+
+            { speed: 0.04, freq: 0.02,  init: 1, total: 12 },
+
+            { speed: 0.05, freq: 0.02,  init: 2, total: 12 },
+
+            { speed: 0.05, freq: 0.04,  init: 2, total: 14 },
+
+            { speed: 0.06, freq: 0.03,  init: 2, total: 16 },
+
+            { speed: 0.07, freq: 0.05,  init: 3, total: 10 },
+
+            { speed: 0.06, freq: 0.08,  init: 3, total: 14 },
+
+            { speed: 0.09, freq: 0.10,  init: 4, total: 20 }
+
+        ];
+
+
+
+        let currentLevelIndex = 0, pins = [], waitingPins = [], rotation = 0, rotationSpeed = 0, isGameOver = false, startTime = 0, skinImgs = {};
+
+        const targetRadius = 50; 
+
+
+
+        // 播放合成音效
+
+        function playSound(freq, type, duration) {
+
+            if (gameState.isMuted) return;
+
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const osc = audioCtx.createOscillator();
+
+            const gain = audioCtx.createGain();
+
+            osc.type = type;
+
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+
+            osc.connect(gain);
+
+            gain.connect(audioCtx.destination);
+
+            osc.start();
+
+            osc.stop(audioCtx.currentTime + duration);
+
+        }
+
+
+
+        function saveData() {
+
+            localStorage.setItem('aaGameSave', JSON.stringify(gameState));
+
+            document.getElementById('menuMoney').innerText = gameState.money;
+
+            document.getElementById('hudMoney').innerText = gameState.money;
+
+            bgm.muted = gameState.isMuted;
+
+            muteBtn.innerText = gameState.isMuted ? "🔇" : "🔊";
+
+        }
+
+
+
+        function toggleMute() { 
+
+            gameState.isMuted = !gameState.isMuted; 
+
+            saveData(); 
+
+            if (!gameState.isMuted) bgm.play().catch(()=>{});
+
+            else bgm.pause();
+
+        }
+
+
+
+        function drawGuideline() {
+
+            ctx.save();
+
+            ctx.setLineDash([5, 5]); ctx.strokeStyle = "rgba(0, 255, 204, 0.4)";
+
+            ctx.beginPath(); ctx.moveTo(200, 430); ctx.lineTo(200, 265); ctx.stroke();
+
+            ctx.setLineDash([]); ctx.fillStyle = "rgba(0, 255, 204, 0.6)";
+
+            ctx.beginPath(); ctx.moveTo(200, 255); ctx.lineTo(193, 270); ctx.lineTo(207, 270); ctx.fill();
+
+            ctx.restore();
+
+        }
+
+
+
+        function gameLoop() {
+
+            if(isGameOver) return;
+
+            ctx.clearRect(0,0,400,600);
+
+            const lv = levels[currentLevelIndex];
+
+            if(Math.random() < lv.freq) rotationSpeed *= -1;
+
+            rotation += rotationSpeed;
+
+
+
+            drawGuideline();
+
+
+
+            // 中心靶（加上光暈效果）
+
+            ctx.save();
+
+            ctx.shadowBlur = 15; ctx.shadowColor = "#fff";
+
+            ctx.beginPath(); ctx.arc(200, 200, targetRadius, 0, Math.PI*2);
+
+            ctx.fillStyle = '#fff'; ctx.fill();
+
+            ctx.restore();
+
+
+
+            pins.forEach(p => {
+
+                ctx.save();
+
+                ctx.translate(200, 200);
+
+                ctx.rotate(p.angle + rotation);
+
+                ctx.beginPath();
+
+                ctx.moveTo(0, targetRadius + 2); 
+
+                ctx.lineTo(0, 130);
+
+                ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+
+                drawBall(0, 130, 8); 
+
+                ctx.restore();
+
+            });
+
+
+
+            waitingPins.forEach((p, i) => drawBall(200, 450 + i*35, 8, i===0));
+
+            requestAnimationFrame(gameLoop);
+
+        }
+
+
+
+        function drawBall(x, y, r, isActive = true) {
+
+            const skin = skins.find(s => s.id === gameState.currentSkin);
+
+            ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.clip();
+
+            if(skin.type === 'color') { ctx.fillStyle = skin.val; ctx.fill(); }
+
+            else if(skin.type === 'gradient') {
+
+                let grd = ctx.createLinearGradient(x-r, y-r, x+r, y+r);
+
+                grd.addColorStop(0, skin.val[0]); grd.addColorStop(1, skin.val[1]);
+
+                ctx.fillStyle = grd; ctx.fill();
+
+            } else {
+
+                if(!skinImgs[skin.val]) { skinImgs[skin.val] = new Image(); skinImgs[skin.val].src = skin.val; }
+
+                ctx.drawImage(skinImgs[skin.val], x-r, y-r, r*2, r*2);
+
+            }
+
+            ctx.restore();
+
+            if(!isActive) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fill(); }
+
+        }
+
+
+
+        function shoot() {
+
+            if(isGameOver) return;
+
+            playSound(880, 'sine', 0.1); // 射擊音效
+
+            const shotAngle = 0 - rotation; 
+
+            for(let p of pins) {
+
+                let diff = Math.abs((p.angle % (Math.PI*2)) - (shotAngle % (Math.PI*2)));
+
+                if(diff > Math.PI) diff = Math.PI*2 - diff;
+
+                if(diff < 0.03) { 
+
+                    playSound(150, 'sawtooth', 0.5); // 碰撞音效
+
+                    endGame(false); 
+
+                    return; 
+
+                }
+
+            }
+
+            pins.push({ angle: shotAngle });
+
+            waitingPins.shift(); updateHUD();
+
+            if(waitingPins.length === 0) {
+
+                playSound(1200, 'sine', 0.3); // 過關音效
+
+                endGame(true);
+
+            }
+
+        }
+
+
+
+        function showShop() {
+
+            document.getElementById('mainMenu').classList.add('hidden');
+
+            document.getElementById('shopMenu').classList.remove('hidden');
+
+            const grid = document.getElementById('shopGrid'); grid.innerHTML = '';
+
+            skins.forEach(s => {
+
+                const isOwned = gameState.ownedSkins.includes(s.id), isSelected = gameState.currentSkin === s.id;
+
+                const div = document.createElement('div'); div.className = `item ${isOwned?'owned':''} ${isSelected?'selected':''}`;
+
+                let preview = s.type === 'color' ? `<div class="ball-preview" style="background:${s.val}"></div>` : 
+
+                              (s.type === 'gradient' ? `<div class="ball-preview" style="background:linear-gradient(${s.val[0]}, ${s.val[1]})"></div>` : 
+
+                              `<img src="${s.val}" class="ball-preview">`);
+
+                div.innerHTML = `${preview}<div style="font-size:0.7rem; margin-top:5px;">${s.name}</div><div class="price-label">${isOwned?'已擁有':'$'+s.price}</div>`;
+
+                div.onclick = () => {
+
+                    if(isOwned) gameState.currentSkin = s.id;
+
+                    else if(gameState.money >= s.price) { gameState.money -= s.price; gameState.ownedSkins.push(s.id); gameState.currentSkin = s.id; }
+
+                    else alert("錢不夠！");
+
+                    saveData(); showShop();
+
+                };
+
+                grid.appendChild(div);
+
+            });
+
+        }
+
+        function endGame(win) {
+
+            isGameOver = true; const dur = (Date.now() - startTime) / 1000;
+
+            if(win) {
+
+                const reward = (currentLevelIndex + 1) * 50; gameState.money += reward;
+
+                if(currentLevelIndex + 1 === gameState.unlockedLevels && gameState.unlockedLevels < 10) gameState.unlockedLevels++;
+
+                const old = gameState.records[currentLevelIndex];
+
+                if(!old || dur < old.time) {
+
+                    const name = prompt(`過關！用時 ${dur}s。請輸入大名：`) || "匿名玩家";
+
+                    gameState.records[currentLevelIndex] = { name, time: dur };
+
+                }
+
+            } else alert("碰撞！");
+
+            saveData(); backToMain();
+
+        }
+
+        function startGame(idx) {
+
+            currentLevelIndex = idx; const lv = levels[idx];
+
+            pins = []; waitingPins = [];
+
+            for(let i=0; i<lv.init; i++) pins.push({ angle: (i * (Math.PI*2 / (lv.init || 1))) + Math.random()*0.5 });
+
+            for(let i=0; i<lv.total; i++) waitingPins.push(i);
+
+            rotationSpeed = lv.speed; isGameOver = false; startTime = Date.now();
+
+            document.querySelectorAll('.overlay').forEach(el => el.classList.add('hidden'));
+
+            canvas.classList.remove('hidden'); document.getElementById('hud').classList.remove('hidden');
+
+            document.getElementById('hudLevel').innerText = idx + 1; updateHUD();
+
+            
+
+            if(!gameState.isMuted) {
+
+                bgm.play().catch(() => {
+
+                    console.log("等待使用者互動以播放音樂");
+
+                });
+
+            }
+
+            requestAnimationFrame(gameLoop);
+
+        }
+
+        function backToMain() {
+
+            document.querySelectorAll('.overlay').forEach(el => el.classList.add('hidden'));
+
+            document.getElementById('mainMenu').classList.remove('hidden');
+
+            document.getElementById('gameCanvas').classList.add('hidden');
+
+            document.getElementById('hud').classList.add('hidden');
+
+            bgm.pause();
+
+        }
+
+        function updateHUD() { document.getElementById('hudPins').innerText = waitingPins.length; }
+
+        function showLevelSelect() {
+
+            document.getElementById('mainMenu').classList.add('hidden');
+
+            document.getElementById('levelSelect').classList.remove('hidden');
+
+            const grid = document.getElementById('levelGrid'); grid.innerHTML = '';
+
+            for(let i=0; i<10; i++) {
+
+                const b = document.createElement('button'); b.className = 'btn'; b.innerText = i+1;
+
+                b.disabled = i >= gameState.unlockedLevels; b.onclick = () => startGame(i);
+
+                grid.appendChild(b);
+
+            }
+
+        }
+
+        function showLeaderboard() {
+
+            document.getElementById('mainMenu').classList.add('hidden');
+
+            document.getElementById('leaderboardMenu').classList.remove('hidden');
+
+            let h = '';
+
+            for(let i=0; i<10; i++) {
+
+                const r = gameState.records[i];
+
+                h += `<div style="display:flex; justify-content:space-between; margin-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:3px;"><span>L${i+1}:</span> <span>${r ? `${r.name} (${r.time}s)` : '---'}</span></div>`;
+
+            }
+
+            document.getElementById('leaderboardContent').innerHTML = h;
+
+        }
+
+
+
+        canvas.addEventListener('mousedown', (e) => { e.preventDefault(); shoot(); });
+
+        window.addEventListener('keydown', (e) => { if(e.code === 'Space') shoot(); });
+
+        
+
+        // 初始載入
+
+        saveData();
+
+    </script>
+
+</body>
+
+</html>
